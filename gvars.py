@@ -1,8 +1,8 @@
 # encoding: utf-8
 
 # REST API
-API_KEY = "PK9ICVFYDX62VL4IAIKF"
-API_SECRET_KEY = "1JksGiOMdUAXqNaEdZ0vUqD9vJaPwk4sgSpb75Fl"
+API_KEY = "PKJ7E2PHL4IMEWUNMBUJKVNAOW"
+API_SECRET_KEY = "GEdS5yhjsHXua7drtWtiJzQ9rYNUyWrEUyM1h88efwtE"
 API_URL = "https://paper-api.alpaca.markets/v2"
 
 stopLossMargin = 0.01 # percentage margin for the stop loss
