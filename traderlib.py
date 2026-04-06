@@ -8,11 +8,7 @@ import pandas as pd
 import yfinance as yf
 from logger import *
 import gvars
-
 from datetime import datetime, timedelta
-from alpaca_trade_api.rest import REST, TimeFrame, TimeFrameUnit
-from math import ceil
-from enum import Enum
 
 
 class Trader:
@@ -84,14 +80,14 @@ class Trader:
             lg.error('The trend value is not understood: %s' % str(trend))
             sys.exit()
 
-    def load_historical_data(self,ticker,interval,period):
+    def load_historical_data(self,ticker,interval,start,end):
         # load historical stock data
             # IN: ticker, interval (aggregation), api, entries limit
             # OUT: array with stock data (OHCL)
 
         try:
             ticker = yf.Ticker(ticker)
-            data = ticker.history(interval,period)
+            data = ticker.history(interval=interval,start=start,end=end)
 
         except Exception as e:
             lg.error('Something happened while loading historical data')
@@ -327,14 +323,14 @@ class Trader:
             while True:
 
                 # ask for 30 m candles
-                data = self.load_historical_data(ticker, interval='30m', period='5d')
+                data = self.load_historical_data(ticker, interval='30m', start=datetime.today() - timedelta(days=5), end=datetime.now())
                 close = data.Close.values
 
                 # calculate the EMAs
                 # closing price of stock
-                ema9 = ti.ema(data.close,9)[-1]
-                ema26 = ti.ema(data.close,26)[-1]
-                ema50 = ti.ema(data.close,50)[-1]
+                ema9 = ti.ema(close,9)[-1]
+                ema26 = ti.ema(close,26)[-1]
+                ema50 = ti.ema(close,50)[-1]
 
                 lg.info('%s general trend EMAs = [EMA9:%.2f,EMA26:%.2f,EMA50:%.2f]' % (ticker,ema9,ema26,ema50))
 
@@ -369,14 +365,14 @@ class Trader:
 
         try:
             while True:
-                data = self.load_historical_data(ticker,interval='5m',period='1d')
+                data = self.load_historical_data(ticker,interval='5m',start=datetime.now() - timedelta(days=1),end=datetime.now())
                 close = data.Close.values
 
                 # calculate the EMAs
                 # closing price of stock
-                ema9 = ti.ema(data.close, 9)[-1]
-                ema26 = ti.ema(data.close, 26)[-1]
-                ema50 = ti.ema(data.close, 50)[-1]
+                ema9 = ti.ema(close, 9)[-1]
+                ema26 = ti.ema(close, 26)[-1]
+                ema50 = ti.ema(close, 50)[-1]
 
                 lg.info('%s instant trend EMAs = [EMA9:%.2f,EMA26:%.2f,EMA50:%.2f]' % (ticker,ema9,ema26,ema50))
 
@@ -410,7 +406,7 @@ class Trader:
 
         try:
             while True:
-                data = self.load_historical_data(ticker,interval='5m',period='1d')
+                data = self.load_historical_data(ticker,interval='5m',start=datetime.now() - timedelta(days=1),end=datetime.now())
 
                 # calculate the RSI
                 # closing price of stock
@@ -448,8 +444,7 @@ class Trader:
 
         try:
             while True:
-                data = self.load_historical_data(ticker,interval='5m',period='1d')
-
+                data = self.load_historical_data(ticker,interval='5m',start=datetime.now() - timedelta(days=1),end=datetime.now())
                 # calculate the STOCHASTIC
                 # highest, lowest, closing price of stock
                 stoch_k, stoch_d = ti.stoch(data.High.values, data.Low.values, data.Close.values, 9, 6, 9)
@@ -485,8 +480,7 @@ class Trader:
 
         lg.info('Checking stochastic crossing...')
 
-        data = self.load_historical_data(ticker,interval='5m',period='1d')
-
+        data = self.load_historical_data(ticker,interval='5m',start=datetime.now() - timedelta(days=1),end=datetime.now())
         # calculate the STOCHASTIC
         stoch_k, stoch_d = ti.stoch(data.High.values, data.Low.values, data.Close.values, 9, 6, 9)
         stoch_k = stoch_k[-1]
@@ -613,7 +607,7 @@ class Trader:
                 break # get out of the loop
 
             # get current price
-            self.currentPrice = round(float(self.load_historical_data(ticker,interval='1m',period='1d').Close.values[-1]), 2)
+            self.currentPrice = round(float(self.load_historical_data(ticker,interval='1m',start=datetime.now() - timedelta(days=1),end=datetime.now()).Close.values[-1]), 2)
 
             # decide the total amount to invest
             sharesQty = self.get_shares_amount(self.currentPrice)

@@ -5,8 +5,7 @@ from traderlib import *
 from logger import *
 import sys
 
-import alpaca_trade_api as tradeapi
-from alpaca_trade_api.rest import REST
+from alpaca.trading.client import TradingClient
 
 import gvars
 
@@ -29,7 +28,7 @@ def clean_open_orders(api):
     lg.info('Cancelling all orders...')
 
     try:
-        api.cancel_all_orders()
+        api.cancel_orders()
         lg.info('All orders cancelled')
     except Exception as e:
         lg.error('Could not cancel all orders')
@@ -56,7 +55,7 @@ def check_asset_ok(api,ticker):
 # execute trading bot
 def main():
 
-    api = tradeapi.REST(gvars.API_KEY, gvars.API_SECRET_KEY, gvars.API_URL, api_version='v2')
+    api = TradingClient(api_key=gvars.API_KEY, secret_key=gvars.API_SECRET_KEY, paper=True)
 
     # OUT: boolean tradingSuccess (True = success / False = failure)
 
