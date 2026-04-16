@@ -69,8 +69,8 @@ def main():
     clean_open_orders(api)
 
     # get ticker
-    # ticker = input("Write the ticker you want to operate with: ")
-    ticker = 'AAPL'
+    ticker = input("Write the ticker you want to operate with: ")
+    # ticker = 'AAPL'
 
     check_asset_ok(api,ticker)
 
