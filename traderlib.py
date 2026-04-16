@@ -2,9 +2,8 @@
 
 #import alpaca_trade_api as tradeapi
 
-import sys, os, time, pytz
+import sys, time
 import tulipy as ti
-import pandas as pd
 import yfinance as yf
 from logger import *
 import gvars
@@ -406,7 +405,7 @@ class Trader:
 
         try:
             while True:
-                data = self.load_historical_data(ticker,interval='5m',start=datetime.now() - timedelta(days=1),end=datetime.now())
+                data = self.load_historical_data(ticker,interval='5m',start=datetime.now() - timedelta(days=5),end=datetime.now())
 
                 # calculate the RSI
                 # closing price of stock
@@ -444,7 +443,7 @@ class Trader:
 
         try:
             while True:
-                data = self.load_historical_data(ticker,interval='5m',start=datetime.now() - timedelta(days=1),end=datetime.now())
+                data = self.load_historical_data(ticker,interval='5m',start=datetime.now() - timedelta(days=5),end=datetime.now())
                 # calculate the STOCHASTIC
                 # highest, lowest, closing price of stock
                 stoch_k, stoch_d = ti.stoch(data.High.values, data.Low.values, data.Close.values, 9, 6, 9)
