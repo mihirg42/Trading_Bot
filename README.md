@@ -10,22 +10,31 @@ For one US stock, the bot:
 4. exits with a market order on take profit, stop loss, a stochastic crossing or a timeout
 
 Prices come from Yahoo Finance (`yfinance`); orders and positions go through `alpaca-py`.
-Margins, retries and waiting times are set in `gvars.py`.
+
+## Setup
+
+```bash
+pip install -r requirements.txt
+cp gvars.example.py gvars.py
+```
+
+Open `gvars.py` and add your Alpaca paper trading keys. Margins, retries and waiting times are set there too.
+
+`gvars.py` holds your keys, so it is listed in `.gitignore`. Never commit it.
 
 ## Run it
 
 Starting the bot cancels all open orders on the account.
 
 ```bash
-pip install -r requirements.txt
-export ALPACA_API_KEY=your_paper_key
-export ALPACA_SECRET_KEY=your_paper_secret
 python bot.py
 ```
 
+The bot then asks for the ticker to trade.
+
 ## Tests
 
-The tests use a fake Alpaca client, so they need no account and place no orders.
+The tests use a fake Alpaca client, so they place no orders. Create `gvars.py` first, because the tests import it.
 
 ```bash
 python -m unittest
