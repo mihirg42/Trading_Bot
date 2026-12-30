@@ -55,6 +55,9 @@ def check_asset_ok(api,ticker):
 # execute trading bot
 def main():
 
+    if not gvars.API_KEY or not gvars.API_SECRET_KEY:
+        sys.exit('Set ALPACA_API_KEY and ALPACA_SECRET_KEY first (see README.md)')
+
     api = TradingClient(api_key=gvars.API_KEY, secret_key=gvars.API_SECRET_KEY, paper=True)
 
     # OUT: boolean tradingSuccess (True = success / False = failure)
