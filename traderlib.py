@@ -1,12 +1,13 @@
 # encoding: utf-8
 
-#import alpaca_trade_api as tradeapi
-
 import sys, time
 import tulipy as ti
 import yfinance as yf
 from logger import *
 import gvars
+from alpaca.common.exceptions import APIError
+from alpaca.trading.enums import OrderSide, TimeInForce
+from alpaca.trading.requests import LimitOrderRequest, MarketOrderRequest
 from datetime import datetime, timedelta
 
 
@@ -41,12 +42,12 @@ class Trader:
             if trend == 'long':
                 # example: 10 - (10*0.05) = 9.5
                 # gvars.py is a python file
-                stop_loss = entryPrice - (entryPrice * gvars.stop_lossMargin)
+                stop_loss = entryPrice - (entryPrice * gvars.stopLossMargin)
                 lg.info('Stop loss set for long at %.2f' % stop_loss)
                 return stop_loss
             elif trend == 'short':
                 # example: 10 + (10*0.05) = 10.5
-                stop_loss = entryPrice + (entryPrice * gvars.stop_lossMargin)
+                stop_loss = entryPrice + (entryPrice * gvars.stopLossMargin)
                 lg.info('Stop loss set for long at %.2f' % stop_loss)
                 return stop_loss
             else:
@@ -139,15 +140,15 @@ class Trader:
         lg.info('Submitting %s order for %s' % (trend,ticker))
 
         if trend == 'long' and not exit:
-            side = 'buy'
+            side = OrderSide.BUY
             limitPrice = round(currentPrice + currentPrice*gvars.maxVar, 2)
         elif trend == 'short' and not exit:
-            side = 'sell'
+            side = OrderSide.SELL
             limitPrice = round(currentPrice - currentPrice*gvars.maxVar, 2)
         elif trend == 'long' and exit:
-            side = 'sell'
+            side = OrderSide.SELL
         elif trend == 'short' and exit:
-            side = 'buy'
+            side = OrderSide.BUY
         else:
             lg.error('Trend was not understood')
             sys.exit()
@@ -156,24 +157,22 @@ class Trader:
 
             if type == 'limit':
                 lg.info('Current price: %.2f // Limit price: %.2f' % (currentPrice,limitPrice))
-                order = self.api.submit_order(
+                order = self.api.submit_order(LimitOrderRequest(
                     symbol=ticker,
                     qty=sharesQty,
                     side=side,
-                    type=type,
-                    time_in_force='gtc',
+                    time_in_force=TimeInForce.GTC,
                     limit_price=limitPrice
-                )
+                ))
 
             elif type == 'market':
                 lg.info('Current price: %.2f' % currentPrice)
-                order = self.api.submit_order(
+                order = self.api.submit_order(MarketOrderRequest(
                     symbol=ticker,
                     qty=sharesQty,
                     side=side,
-                    type=type,
-                    time_in_force='gtc'
-                )
+                    time_in_force=TimeInForce.GTC
+                ))
 
             else:
                 lg.error('Type of order was not undersood')
@@ -182,7 +181,7 @@ class Trader:
             self.orderId = order.id
 
             lg.info('%s order submitted correctly!' % trend)
-            lg.info('%d shares %s for %s' % (sharesQty,side,ticker))
+            lg.info('%d shares %s for %s' % (sharesQty,side.value,ticker))
             lg.info('Client order ID: %s' % self.orderId)
             return True
 
@@ -200,7 +199,7 @@ class Trader:
 
         while attempt <= gvars.maxAttemptsCPO:
             try:
-                self.api.cancel_order(self.orderId)
+                self.api.cancel_order_by_id(self.orderId)
                 lg.info('Order %s cancelled correctly' % self.orderId)
                 return True
             except:
@@ -210,7 +209,7 @@ class Trader:
 
         lg.error('The order could not be cancelled, cancelling all orders...')
         lg.info('Client order ID: %s' % self.orderId)
-        self.api.cancel_all_orders()
+        self.api.cancel_orders()
         sys.exit()
 
     def check_position(self,ticker,doNotFind=False):
@@ -222,12 +221,14 @@ class Trader:
 
         while attempt <= gvars.maxAttemptsCP:
             try:
-                position = self.api.get_position(ticker)
+                position = self.api.get_open_position(ticker)
                 currentPrice = float(position.current_price)
                 lg.info('The position was found. Current price is: %.2f' % currentPrice)
                 return True
             except Exception as e:
-                if doNotFind:
+                # only a 404 means "no position"; anything else is a failed check
+                notFound = isinstance(e, APIError) and e.status_code == 404
+                if doNotFind and notFound:
                     lg.info('Position not found, this is good!')
                     return False
 
@@ -235,6 +236,10 @@ class Trader:
                 lg.info('Position not found, waiting for it...')
                 time.sleep(gvars.sleepTimeCP) # wait 5 seconds and retry
                 attempt += 1
+
+        if doNotFind:
+            lg.error('Could not check the position for %s, aborting' % ticker)
+            sys.exit()
 
         lg.info('Position not found for %s, not waiting any more' % ticker)
         return False
@@ -275,7 +280,7 @@ class Trader:
 
         while attempt <= gvars.maxAttemptsGCP:
             try:
-                position = self.api.get_position(ticker)
+                position = self.api.get_open_position(ticker)
                 currentPrice = float(position.current_price)
                 lg.info('The position was checked. Current price is: %.2f' % currentPrice)
                 return currentPrice
@@ -296,7 +301,7 @@ class Trader:
 
         while attempt <= gvars.maxAttemptsGAEP:
             try:
-                position = self.api.get_position(ticker)
+                position = self.api.get_open_position(ticker)
                 avgEntryPrice = float(position.avg_entry_price)
                 lg.info('The position was checked. Current price is: %.2f' % avgEntryPrice)
                 return avgEntryPrice
@@ -479,7 +484,7 @@ class Trader:
 
         lg.info('Checking stochastic crossing...')
 
-        data = self.load_historical_data(ticker,interval='5m',start=datetime.now() - timedelta(days=1),end=datetime.now())
+        data = self.load_historical_data(ticker,interval='5m',start=datetime.now() - timedelta(days=5),end=datetime.now())
         # calculate the STOCHASTIC
         stoch_k, stoch_d = ti.stoch(data.High.values, data.Low.values, data.Close.values, 9, 6, 9)
         stoch_k = stoch_k[-1]

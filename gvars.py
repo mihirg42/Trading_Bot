@@ -1,8 +1,10 @@
 # encoding: utf-8
 
+import os
+
 # REST API
-API_KEY = "PKJ7E2PHL4IMEWUNMBUJKVNAOW"
-API_SECRET_KEY = "GEdS5yhjsHXua7drtWtiJzQ9rYNUyWrEUyM1h88efwtE"
+API_KEY = os.environ.get("ALPACA_API_KEY")
+API_SECRET_KEY = os.environ.get("ALPACA_SECRET_KEY")
 API_URL = "https://paper-api.alpaca.markets/v2"
 
 stopLossMargin = 0.01 # percentage margin for the stop loss
