@@ -1,11 +1,14 @@
 # encoding: utf-8
 
 import sys, time
-import tulipy as ti
-import yfinance as yf
+import indicators as ti
 from logger import *
 import gvars
 from alpaca.common.exceptions import APIError
+from alpaca.data.enums import DataFeed
+from alpaca.data.historical import StockHistoricalDataClient
+from alpaca.data.requests import StockBarsRequest
+from alpaca.data.timeframe import TimeFrame, TimeFrameUnit
 from alpaca.trading.enums import OrderSide, TimeInForce
 from alpaca.trading.requests import LimitOrderRequest, MarketOrderRequest
 from datetime import datetime, timedelta
@@ -16,6 +19,7 @@ class Trader:
         lg.info('Trader initialized with ticker %s' % ticker)
         self.ticker = ticker
         self.api = api
+        self.data = StockHistoricalDataClient(gvars.API_KEY, gvars.API_SECRET_KEY)
 
     def is_tradable(self,ticker):
         # ask the broker/API if "ticker" is tradable
@@ -85,16 +89,33 @@ class Trader:
             # IN: ticker, interval (aggregation), api, entries limit
             # OUT: array with stock data (OHCL)
 
+        minutes = int(interval.rstrip('m'))
+
         try:
-            ticker = yf.Ticker(ticker)
-            data = ticker.history(interval=interval,start=start,end=end)
+            bars = self.data.get_stock_bars(StockBarsRequest(
+                symbol_or_symbols=ticker,
+                timeframe=TimeFrame(minutes, TimeFrameUnit.Minute),
+                start=start.astimezone(), # Alpaca reads datetimes without a timezone as UTC
+                end=end.astimezone(),
+                feed=DataFeed.IEX # the feed included in free accounts
+            )).df
+
+            if bars.empty:
+                raise ValueError('No price data for %s' % ticker)
+
+            # regular market hours only
+            data = bars.droplevel('symbol').tz_convert('America/New_York')
+            data = data.between_time('09:30','16:00',inclusive='left')
+
+            if data.empty:
+                raise ValueError('No price data for %s in market hours' % ticker)
 
         except Exception as e:
             lg.error('Something happened while loading historical data')
             lg.error(e)
             sys.exit()
 
-        return data
+        return data.rename(columns=str.capitalize)
 
     # def load_historical_data_deprecated(self,ticker,interval,limit):
     #     # load historical stock data
@@ -369,7 +390,7 @@ class Trader:
 
         try:
             while True:
-                data = self.load_historical_data(ticker,interval='5m',start=datetime.now() - timedelta(days=1),end=datetime.now())
+                data = self.load_historical_data(ticker,interval='5m',start=datetime.now() - timedelta(days=5),end=datetime.now())
                 close = data.Close.values
 
                 # calculate the EMAs
@@ -611,7 +632,7 @@ class Trader:
                 break # get out of the loop
 
             # get current price
-            self.currentPrice = round(float(self.load_historical_data(ticker,interval='1m',start=datetime.now() - timedelta(days=1),end=datetime.now()).Close.values[-1]), 2)
+            self.currentPrice = round(float(self.load_historical_data(ticker,interval='1m',start=datetime.now() - timedelta(days=5),end=datetime.now()).Close.values[-1]), 2)
 
             # decide the total amount to invest
             sharesQty = self.get_shares_amount(self.currentPrice)

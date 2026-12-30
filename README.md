@@ -9,7 +9,7 @@ For one US stock, the bot:
 3. enters with a limit order, sized by `maxSpentEquity`
 4. exits with a market order on take profit, stop loss, a stochastic crossing or a timeout
 
-Prices come from Yahoo Finance (`yfinance`); orders and positions go through `alpaca-py`.
+Prices (IEX feed), orders and positions all go through `alpaca-py`. The indicators are in `indicators.py`.
 
 ## Setup
 

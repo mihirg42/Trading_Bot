@@ -1,13 +1,16 @@
 import unittest
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import create_autospec, patch
 
 import pandas as pd
 from alpaca.common.exceptions import APIError
+from alpaca.data.models import BarSet
 from alpaca.trading.client import TradingClient
 from alpaca.trading.enums import OrderSide, OrderType
 
 import gvars
+import indicators
 from traderlib import Trader
 
 ORDER_ID = '61e69015-8549-4bfd-b9c3-01e75843f47d'
@@ -64,6 +67,33 @@ class TraderTest(unittest.TestCase):
             with self.subTest(trend=trend, price=price):
                 self.api.get_open_position.return_value = position(price)
                 self.assertIs(self.trader.enter_position_mode('AAPL', trend), result)
+
+    def test_prices_keep_market_hours_only(self):
+        bar = {'o': 1, 'h': 3, 'l': 0.5, 'v': 10, 'n': 1, 'vw': 1}
+        times = {'2026-12-29T14:25:00Z': 10, '2026-12-29T14:30:00Z': 11,
+                 '2026-12-29T20:55:00Z': 12, '2026-12-29T21:00:00Z': 13}
+        bars = BarSet({'AAPL': [dict(bar, t=t, c=c) for t, c in times.items()]})
+        now = datetime.now()
+        with patch.object(self.trader.data, 'get_stock_bars', return_value=bars) as get:
+            data = self.trader.load_historical_data('AAPL', '5m', now - timedelta(days=5), now)
+        self.assertEqual(list(data.Close), [11, 12])
+        self.assertEqual(data.High.iloc[0], 3)
+        request = get.call_args.args[0]
+        self.assertEqual(request.timeframe.value, '5Min')
+        self.assertEqual(request.end, datetime.fromtimestamp(now.timestamp(), UTC).replace(tzinfo=None))
+
+    def test_no_prices_stops_the_bot(self):
+        now = datetime.now()
+        with patch.object(self.trader.data, 'get_stock_bars', return_value=BarSet({'AAPL': []})):
+            with self.assertRaises(SystemExit):
+                self.trader.load_historical_data('AAPL', '5m', now - timedelta(days=5), now)
+
+    def test_indicators(self):
+        self.assertEqual(list(indicators.ema([1, 2, 3], 3)), [1, 1.5, 2.25])
+        self.assertAlmostEqual(indicators.rsi([1, 2, 1, 2], 2)[-1], 75)
+        k, d = indicators.stoch([2, 3, 4], [0, 1, 2], [1, 2, 3], 2, 1, 2)
+        self.assertAlmostEqual(k[-1], 200 / 3)
+        self.assertAlmostEqual(d[-1], 200 / 3)
 
     def test_full_trade(self):
         # no position, then filled, entry price, current price, then closed
